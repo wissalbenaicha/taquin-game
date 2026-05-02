@@ -1,0 +1,7 @@
+com\taquin\model\GameSession.class
+com\taquin\model\Player.class
+com\taquin\repository\PlayerRepository.class
+com\taquin\service\TaquinService.class
+com\taquin\model\TaquinGrid.class
+com\taquin\controller\TaquinController.class
+com\taquin\repository\GameSessionRepository.class

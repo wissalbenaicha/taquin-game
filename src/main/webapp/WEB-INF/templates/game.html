@@ -1,0 +1,221 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Taquin - Jeu</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family:"Orbitron",monospace;
+            background:linear-gradient(135deg,#0a0a2a 0%,#1a1a4a 50%,#0a0a2a 100%);
+            min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;
+        }
+        .game-container {
+            background:rgba(10,10,40,0.9); backdrop-filter:blur(15px);
+            border-radius:40px; padding:35px; text-align:center;
+            border:1px solid rgba(0,255,255,0.3); max-width:650px; width:100%;
+        }
+        h1 {
+            font-size:28px;
+            background:linear-gradient(135deg,#00ffff,#ff00ff);
+            -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:15px;
+        }
+        .level-badge {
+            background:rgba(0,255,255,0.2); padding:8px 20px;
+            border-radius:30px; display:inline-block; margin-bottom:20px; color:#00ffff;
+        }
+        .stats { display:flex; justify-content:center; gap:30px; margin-bottom:25px; }
+        .stat-card { background:rgba(255,255,255,0.1); padding:12px 25px; border-radius:30px; }
+        .stat-label { font-size:12px; color:rgba(255,255,255,0.6); }
+        .stat-value { font-size:28px; font-weight:bold; color:#00ffff; }
+        .grid {
+            display:grid; gap:12px; justify-content:center; margin:30px 0;
+            background:rgba(255,255,255,0.05); padding:25px; border-radius:30px;
+        }
+        .cell {
+            display:flex; align-items:center; justify-content:center;
+            font-weight:bold; border-radius:18px; cursor:pointer; transition:0.2s;
+            background:rgba(255,255,255,0.9); color:#1a1a4a;
+            box-shadow:0 5px 15px rgba(0,0,0,0.2);
+        }
+        .cell.number:hover { transform:scale(1.05); background:white; }
+        .cell.empty { background:rgba(0,0,0,0.3); color:rgba(255,255,255,0.3); cursor:default; }
+        .controls { display:flex; justify-content:center; gap:15px; flex-wrap:wrap; margin-top:25px; }
+        button {
+            padding:12px 28px;
+            background:linear-gradient(135deg,#00ffff,#ff00ff);
+            border:none; border-radius:35px; color:white;
+            font-family:inherit; font-weight:bold; cursor:pointer; transition:0.3s;
+        }
+        button:hover { transform:translateY(-3px); box-shadow:0 5px 20px rgba(0,255,255,0.4); }
+        .btn-reset { background:linear-gradient(135deg,#ff9800,#f44336); }
+        .btn-next { background:linear-gradient(135deg,#4caf50,#2e7d32); animation:pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.05);} }
+        .toast {
+            position:fixed; bottom:20px; right:20px; padding:12px 24px;
+            border-radius:30px; color:white; font-weight:bold; z-index:1000; animation:slideIn 0.3s ease;
+        }
+        .toast.success { background:rgba(76,175,80,0.95); }
+        .toast.error { background:rgba(244,67,54,0.95); }
+        @keyframes slideIn { from{transform:translateX(100%);opacity:0;} to{transform:translateX(0);opacity:1;} }
+        @media(max-width:550px) {
+            .game-container{padding:25px;}
+            .cell{width:70px!important;height:70px!important;font-size:24px!important;}
+            .grid{gap:8px;padding:15px;}
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <h1>🧩 TAQUIN - PUZZLE COULISSANT</h1>
+    <div class="level-badge" th:text="${levelName}">Niveau</div>
+
+    <div class="stats">
+        <div class="stat-card">
+            <div class="stat-label">🎯 MOUVEMENTS</div>
+            <div class="stat-value" id="moves">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">⏱️ TEMPS</div>
+            <div class="stat-value" id="timer">00:00</div>
+        </div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="controls">
+        <button onclick="saveGame()">💾 Sauvegarder</button>
+        <button onclick="newGame()" class="btn-reset">🔄 Nouvelle partie</button>
+        <button onclick="nextLevel()" id="nextLevelBtn" class="btn-next" style="display:none">🎯 Niveau suivant</button>
+        <button onclick="quitGame()">🚪 Quitter</button>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    // ✅ Thymeleaf injecte les données serveur
+    const serverGrid  = /*[[${grid}]]*/ [];
+    const currentLevel = /*[[${level}]]*/ 2;
+    // ✅ ctx = context path automatique (/taquin-game ou vide)
+    const ctx = /*[[@{/}]]*/ '/';
+    const base = ctx.endsWith('/') ? ctx.slice(0,-1) : ctx;
+
+    let moves = 0, timerSeconds = 0, timerInterval = null, nextLevelAvailable = null;
+    let currentGrid = [], emptyRow = 0, emptyCol = 0;
+    let gridSize = currentLevel === 1 ? 2 : (currentLevel === 2 ? 3 : 4);
+
+    function init() {
+        if (serverGrid && serverGrid.length > 0) {
+            currentGrid = JSON.parse(JSON.stringify(serverGrid));
+            gridSize = currentGrid.length;
+        }
+        for (let i = 0; i < gridSize; i++)
+            for (let j = 0; j < gridSize; j++)
+                if (currentGrid[i][j] === 0) { emptyRow = i; emptyCol = j; }
+        renderGrid();
+    }
+
+    function renderGrid() {
+        const container = document.getElementById('grid');
+        const cellSize = gridSize === 2 ? '110px' : (gridSize === 3 ? '95px' : '80px');
+        const fontSize = gridSize === 2 ? '40px' : (gridSize === 3 ? '32px' : '24px');
+        container.style.gridTemplateColumns = `repeat(${gridSize}, ${cellSize})`;
+        container.innerHTML = '';
+        for (let i = 0; i < gridSize; i++) {
+            for (let j = 0; j < gridSize; j++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.style.width = cellSize; cell.style.height = cellSize; cell.style.fontSize = fontSize;
+                if (currentGrid[i][j] === 0) {
+                    cell.classList.add('empty'); cell.textContent = '◻️';
+                } else {
+                    cell.classList.add('number'); cell.textContent = currentGrid[i][j];
+                    cell.onclick = () => handleClick(i, j);
+                }
+                container.appendChild(cell);
+            }
+        }
+    }
+
+    function handleClick(row, col) {
+        if (Math.abs(row-emptyRow) + Math.abs(col-emptyCol) !== 1) {
+            showToast('❌ Case non adjacente !', 'error'); return;
+        }
+        currentGrid[emptyRow][emptyCol] = currentGrid[row][col];
+        currentGrid[row][col] = 0;
+        emptyRow = row; emptyCol = col;
+        moves++;
+        document.getElementById('moves').textContent = moves;
+        renderGrid();
+        if (checkVictory()) completeLevel();
+    }
+
+    function checkVictory() {
+        let expected = 1;
+        for (let i = 0; i < gridSize; i++)
+            for (let j = 0; j < gridSize; j++) {
+                if (i===gridSize-1 && j===gridSize-1) { if (currentGrid[i][j]!==0) return false; }
+                else { if (currentGrid[i][j]!==expected) return false; expected++; }
+            }
+        return true;
+    }
+
+    async function completeLevel() {
+        if (timerInterval) clearInterval(timerInterval);
+        try {
+            const r = await fetch(base+'/complete-level?moves='+moves+'&time='+timerSeconds, {method:'POST'});
+            const res = await r.json();
+            nextLevelAvailable = res.nextLevel;
+            showToast('🎉 VICTOIRE ! Score: '+res.score+' points !', 'success');
+            const btn = document.getElementById('nextLevelBtn');
+            if (nextLevelAvailable) {
+                btn.style.display = 'inline-block';
+                btn.textContent = '🎯 Niveau '+nextLevelAvailable;
+            } else {
+                showToast('🏆 FÉLICITATIONS ! Jeu terminé !', 'success');
+                setTimeout(() => { window.location.href = base+'/levels'; }, 2500);
+            }
+        } catch(e) { window.location.href = base+'/levels'; }
+    }
+
+    function nextLevel() {
+        window.location.href = nextLevelAvailable ? base+'/game?level='+nextLevelAvailable : base+'/levels';
+    }
+
+    async function saveGame() {
+        try {
+            const r = await fetch(base+'/save?moves='+moves+'&time='+timerSeconds, {method:'POST'});
+            const res = await r.json();
+            if (res.success) {
+                showToast('💾 Partie sauvegardée !', 'success');
+                setTimeout(() => { window.location.href = base+'/levels'; }, 1500);
+            }
+        } catch(e) { showToast('❌ Erreur sauvegarde', 'error'); }
+    }
+
+    function newGame()  { window.location.href = base+'/game?level='+currentLevel; }
+    function quitGame() { window.location.href = base+'/levels'; }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            timerSeconds++;
+            const m = Math.floor(timerSeconds/60), s = timerSeconds%60;
+            document.getElementById('timer').textContent =
+                m.toString().padStart(2,'0')+':'+s.toString().padStart(2,'0');
+        }, 1000);
+    }
+
+    function showToast(msg, type) {
+        const t = document.createElement('div');
+        t.className = 'toast '+type; t.textContent = msg;
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 3000);
+    }
+
+    init();
+    startTimer();
+    /*]]>*/
+</script>
+</body>
+</html>

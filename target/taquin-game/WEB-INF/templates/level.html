@@ -1,0 +1,126 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Taquin - Niveaux</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: "Orbitron", monospace;
+            background: linear-gradient(135deg, #0a0a2a 0%, #1a1a4a 50%, #0a0a2a 100%);
+            min-height:100vh; padding:40px 20px;
+        }
+        .container { max-width:1200px; margin:0 auto; }
+        .header { text-align:center; margin-bottom:50px; }
+        .header h1 {
+            font-size:42px;
+            background: linear-gradient(135deg, #00ffff, #ff00ff);
+            -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:10px;
+        }
+        .header p { color:rgba(255,255,255,0.7); }
+        .levels-grid { display:flex; justify-content:center; gap:35px; flex-wrap:wrap; margin-bottom:50px; }
+        .level-card {
+            background:rgba(10,10,40,0.9); backdrop-filter:blur(10px);
+            border-radius:30px; padding:35px; text-align:center; width:280px;
+            transition:0.3s; border:1px solid rgba(0,255,255,0.2);
+        }
+        .level-card:hover { transform:translateY(-10px); border-color:#00ffff; }
+        .level-icon { font-size:50px; margin-bottom:15px; }
+        .level-number { font-size:28px; font-weight:bold; color:#00ffff; margin-bottom:10px; }
+        .level-card h3 { color:white; margin-bottom:10px; }
+        .level-desc { color:rgba(255,255,255,0.6); font-size:14px; margin-bottom:20px; }
+        .difficulty { display:inline-block; padding:5px 20px; border-radius:25px; margin-bottom:20px; }
+        .level-1 .difficulty { background:#4caf50; color:white; }
+        .level-2 .difficulty { background:#ff9800; color:white; }
+        .level-3 .difficulty { background:#f44336; color:white; }
+        .btn-play {
+            display:inline-block; padding:12px 35px;
+            background:linear-gradient(135deg,#00ffff,#ff00ff);
+            border-radius:35px; color:white; text-decoration:none; font-weight:bold; transition:0.3s;
+        }
+        .btn-play:hover { transform:scale(1.05); }
+        .saved-section {
+            background:rgba(10,10,40,0.9); backdrop-filter:blur(10px);
+            border-radius:30px; padding:25px; margin-top:30px;
+            border:1px solid rgba(0,255,255,0.2);
+        }
+        .saved-section h2 { color:#00ffff; margin-bottom:20px; }
+        .saved-card {
+            background:rgba(255,255,255,0.1); border-radius:20px; padding:15px;
+            margin-bottom:10px; display:flex; justify-content:space-between;
+            align-items:center; flex-wrap:wrap; gap:15px;
+        }
+        .saved-card div { color:white; font-size:14px; }
+        .btn-load { padding:8px 25px; background:#4caf50; border-radius:25px; color:white; text-decoration:none; font-size:13px; }
+        .nav-buttons { text-align:center; margin-top:30px; }
+        .btn-nav {
+            display:inline-block; padding:12px 30px;
+            background:rgba(255,255,255,0.1); border-radius:35px;
+            color:white; text-decoration:none; margin:0 10px; transition:0.3s;
+        }
+        .btn-nav:hover { background:rgba(255,255,255,0.2); }
+        .no-saves { text-align:center; padding:40px; color:rgba(255,255,255,0.5); }
+        @media(max-width:700px) { .level-card { width:260px; padding:25px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🎮 Choisissez votre défi</h1>
+        <p>Bienvenue, <strong th:text="${username}">Joueur</strong> !</p>
+    </div>
+
+    <div class="levels-grid">
+
+        <div class="level-card level-1">
+            <div class="level-icon">🌟</div>
+            <div class="level-number">Niveau 1</div>
+            <h3>Taquin 2x2</h3>
+            <div class="level-desc">Grille 2x2 - Parfait pour débuter !</div>
+            <div class="difficulty">Facile</div><br/>
+            <a th:href="@{/game(level=1)}" class="btn-play">🎮 Jouer</a>
+        </div>
+
+        <div class="level-card level-2">
+            <div class="level-icon">⭐⭐</div>
+            <div class="level-number">Niveau 2</div>
+            <h3>Taquin 3x3</h3>
+            <div class="level-desc">Grille 3x3 - Le classique !</div>
+            <div class="difficulty">Moyen</div><br/>
+            <a th:href="@{/game(level=2)}" class="btn-play">🎮 Jouer</a>
+        </div>
+
+        <div class="level-card level-3">
+            <div class="level-icon">⭐⭐⭐</div>
+            <div class="level-number">Niveau 3</div>
+            <h3>Taquin 4x4</h3>
+            <div class="level-desc">Grille 4x4 - Pour les experts !</div>
+            <div class="difficulty">Difficile</div><br/>
+            <a th:href="@{/game(level=3)}" class="btn-play">🎮 Jouer</a>
+        </div>
+
+    </div>
+
+    <!-- Sauvegardes -->
+    <div th:if="${savedGames != null and !savedGames.isEmpty()}" class="saved-section">
+        <h2>💾 Mes sauvegardes (<span th:text="${#lists.size(savedGames)}">0</span>)</h2>
+        <div th:each="game : ${savedGames}" class="saved-card">
+            <div>Niveau <span th:text="${game.level}">?</span></div>
+            <div>Mouvements : <strong th:text="${game.moves}">0</strong></div>
+            <div>Score : <strong th:text="${game.currentScore}">0</strong></div>
+            <a th:href="@{/load/{id}(id=${game.id})}" class="btn-load">⚡ Charger</a>
+        </div>
+    </div>
+
+    <div th:if="${savedGames == null or savedGames.isEmpty()}" class="no-saves">
+        📭 Aucune partie sauvegardée
+    </div>
+
+    <div class="nav-buttons">
+        <a th:href="@{/scoreboard}" class="btn-nav">🏆 Classement</a>
+        <a th:href="@{/}" class="btn-nav">🚪 Quitter</a>
+    </div>
+</div>
+</body>
+</html>
